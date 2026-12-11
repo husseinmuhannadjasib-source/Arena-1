@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ARENA | حجز الملاعب</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+:root{--bg:#07131c;--panel:#102331;--panel2:#142d3d;--line:#244454;--mint:#31d0a1;--muted:#9bb2bd;--white:#f3fbfa;--red:#ff7777;--gold:#f4c66b}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at 80% 0,#123c42 0,transparent 36%),var(--bg);color:var(--white);font-family:Tahoma,Arial,sans-serif}
+header{padding:24px 18px 30px;background:linear-gradient(120deg,#0d2938,#126454);border-radius:0 0 28px 28px}
+.top{max-width:980px;margin:auto;display:flex;align-items:center;justify-content:space-between;gap:12px}.brand{font-size:28px;font-weight:900;letter-spacing:2px}.brand span{color:var(--mint)}.tag{color:#d1e7e4;font-size:13px;margin-top:5px}
+.wrap{max-width:980px;margin:22px auto;padding:0 15px}.card{background:linear-gradient(145deg,var(--panel),#0c1d29);border:1px solid var(--line);border-radius:20px;padding:18px;margin:14px 0;box-shadow:0 12px 35px #0003}
+h1,h2,h3{margin:0 0 12px}h2{font-size:20px}p{color:var(--muted);line-height:1.7;margin:8px 0}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}
+label{display:block;color:#c8dadd;font-size:13px;margin:10px 0 5px}
+input,select{width:100%;padding:13px;border:1px solid #315263;border-radius:12px;background:#081923;color:var(--white);font-size:15px;outline:none}
+input:focus,select:focus{border-color:var(--mint)}button{border:0;border-radius:12px;padding:12px 16px;background:var(--mint);color:#06251e;font-weight:800;font-size:14px;cursor:pointer}
+button.secondary{background:#203c4b;color:var(--white);border:1px solid #365666}button.danger{background:#552b32;color:#ffe3e3}button:disabled{opacity:.45;cursor:not-allowed}
+.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}.actions button{flex:1}
+.pill{display:inline-block;border:1px solid #346052;color:#a8f2d9;border-radius:30px;padding:5px 10px;font-size:12px}
+.hidden{display:none!important}.muted{color:var(--muted)}.notice{padding:12px;border-radius:12px;background:#122e38;color:#c5e9e3;font-size:13px;line-height:1.7}
+.slot{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px;border:1px solid var(--line);border-radius:12px;margin:8px 0;background:#0c202c}
+.slot small{color:var(--muted)}.status{font-size:12px;padding:5px 9px;border-radius:30px;background:#283e4a}.status.pending{color:var(--gold)}.status.confirmed{color:var(--mint)}.status.rejected{color:var(--red)}
+#message{position:sticky;top:8px;z-index:5}.foot{text-align:center;color:#66818e;font-size:12px;padding:24px}
+@media(max-width:520px){.brand{font-size:24px}.card{padding:15px}.actions button{min-width:100%}}
+</style></head>
+<body>
+<header><div class="top"><div><div class="brand">ARE<span>NA</span> ⚽</div><div class="tag">احجز ملعبك بسهولة • ساعة بساعة</div></div><span class="pill">2:00 م — 12:00 ل</span></div></header>
+<main class="wrap">
+<div id="message" class="notice">حتى يعمل الحجز أونلاين، أضف إعدادات مشروع Supabase في الكود بعد نشر الموقع.</div>
+<section id="auth" class="card">
+<h2>تسجيل الدخول</h2><p>أنشئ حساباً أو ادخل إلى حسابك. اختر نوع الحساب الصحيح.</p>
+<div class="grid">
+<div><label>البريد الإلكتروني</label><input id="email" type="email" placeholder="name@example.com"></div>
+<div><label>كلمة المرور</label><input id="password" type="password" placeholder="6 أحرف أو أكثر"></div>
+<div><label>اسمك</label><input id="fullName" placeholder="الاسم"></div>
+<div><label>نوع الحساب عند إنشاء حساب جديد</label><select id="role"><option value="customer">زبون</option><option value="owner">صاحب ملعب</option></select></div>
+</div>
+<div class="actions"><button onclick="signIn()">دخول</button><button class="secondary" onclick="signUp()">إنشاء حساب</button></div>
+</section>
+
+<section id="app" class="hidden">
+<div class="card"><div class="top"><div><h2 id="welcome">مرحباً</h2><p id="roleText"></p></div><button class="secondary" onclick="signOut()">تسجيل خروج</button></div></div>
+
+<section id="ownerPanel" class="hidden">
+<div class="card"><h2>إعدادات الملعب</h2><div class="grid">
+<div><label>اسم الملعب</label><input id="venueName" placeholder="مثلاً: ملعب الأبطال"></div>
+<div><label>سعر الساعة (دينار عراقي)</label><input id="venuePrice" type="number" min="0" placeholder="مثلاً 25000"></div>
+</div><div class="actions"><button onclick="saveVenue()">حفظ بيانات الملعب</button><button class="secondary" onclick="loadOwner()">تحديث الطلبات</button></div><p id="venueCode" class="notice hidden"></p></div>
+<div class="card"><h2>طلبات الحجز</h2><div id="ownerBookings"><p>لا توجد طلبات حالياً.</p></div></div>
+</section>
+
+<section id="customerPanel" class="hidden">
+<div class="card"><h2>ابحث عن ملعب</h2><label>رمز الملعب</label><input id="pitchCode" placeholder="أدخل الرمز الذي أعطاك صاحب الملعب"><button style="width:100%;margin-top:10px" onclick="findVenue()">عرض الملعب</button><div id="venueInfo" class="hidden"></div></div>
+<div id="bookingPanel" class="card hidden"><h2>احجز ساعة</h2><div class="grid"><div><label>تاريخ الحجز</label><input id="bookDate" type="date"></div><div><label>الوقت</label><select id="bookTime"></select></div></div><button style="width:100%;margin-top:12px" onclick="requestBooking()">إرسال طلب الحجز</button></div>
+<div class="card"><h2>حجوزاتي</h2><div id="myBookings"><p>سجّل الدخول لعرض حجوزاتك.</p></div></div>
+</section>
+</section>
+<div class="foot">ARENA • منصة مستقلة لحجز وإدارة ملاعب كرة القدم</div>
+</main>
+<script>
+const SUPABASE_URL = "PASTE_YOUR_SUPABASE_PROJECT_URL";
+const SUPABASE_ANON_KEY = "PASTE_YOUR_SUPABASE_ANON_KEY";
+let db=null,user=null,profile=null,currentVenue=null;
+const $=id=>document.getElementById(id);
+function msg(t){$("message").textContent=t}
+function ready(){return db && SUPABASE_URL.startsWith("https://") && !SUPABASE_ANON_KEY.startsWith("PASTE")}
+if(window.supabase && ready()) db=window.supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY);
+const times=Array.from({length:10},(_,i)=>{let h=i+14;return String(h).padStart(2,"0")+":00"});
+$("bookTime").innerHTML=times.map(t=>`<option value="${t}">${t}</option>`).join("");
+$("bookDate").min=new Date().toISOString().slice(0,10);
+async function ensure(){if(!ready()){msg("الموقع جاهز للواجهة، لكن يلزم ربط Supabase أولاً. افتح index.html واستبدل رابط المشروع ومفتاح anon فقط.");return false}return true}
+async function signUp(){
+ if(!await ensure())return;let email=$("email").value.trim(),password=$("password").value,full_name=$("fullName").value.trim(),role=$("role").value;
+ if(!email||password.length<6||!full_name){msg("أكمل البريد وكلمة المرور والاسم.");return}
+ let {data,error}=await db.auth.signUp({email,password,options:{data:{full_name,role}}});
+ if(error){msg(error.message);return}msg(data.session?"تم إنشاء الحساب.":"تم إنشاء الحساب. افحص بريدك لتأكيد التسجيل ثم سجّل الدخول.");
+}
+async function signIn(){
+ if(!await ensure())return;let {data,error}=await db.auth.signInWithPassword({email:$("email").value.trim(),password:$("password").value});
+ if(error){msg(error.message);return}await boot(data.user);
+}
+async function boot(u){
+ user=u;let r=await db.from("profiles").select("*").eq("id",u.id).single();
+ if(r.error){msg("تعذر قراءة بيانات الحساب: "+r.error.message);return}profile=r.data;
+ $("auth").classList.add("hidden");$("app").classList.remove("hidden");$("welcome").textContent="أهلاً "+(profile.full_name||u.email);
+ $("roleText").textContent=profile.role==="owner"?"حساب صاحب ملعب":"حساب زبون";
+ $("ownerPanel").classList.toggle("hidden",profile.role!=="owner");$("customerPanel").classList.toggle("hidden",profile.role!=="customer");
+ if(profile.role==="owner")await loadOwner();else await loadMyBookings();
+ msg("تم تسجيل الدخول بنجاح.");
+}
+async function signOut(){await db.auth.signOut();location.reload()}
+async function saveVenue(){
+ let name=$("venueName").value.trim(),price=Number($("venuePrice").value);
+ if(!name||price<0){msg("أدخل اسم الملعب والسعر.");return}
+ let {data:old}=await db.from("venues").select("*").eq("owner_id",user.id).maybeSingle();
+ let res=old?await db.from("venues").update({name,hourly_price:price}).eq("id",old.id).select().single():await db.from("venues").insert({owner_id:user.id,name,hourly_price:price}).select().single();
+ if(res.error){msg(res.error.message);return}showVenueCode(res.data);msg("تم حفظ بيانات الملعب.");
+}
+function showVenueCode(v){$("venueName").value=v.name;$("venuePrice").value=v.hourly_price;$("venueCode").classList.remove("hidden");$("venueCode").textContent="رمز ملعبك: "+v.code+" — شاركه مع الزبائن."}
+async function loadOwner(){
+ let {data:v,error}=await db.from("venues").select("*").eq("owner_id",user.id).maybeSingle();
+ if(error){msg(error.message);return}if(!v){$("ownerBookings").innerHTML="<p>أنشئ بيانات ملعبك أولاً.</p>";return}showVenueCode(v);
+ let {data:b,error:e}=await db.from("bookings").select("*,profiles(full_name)").eq("venue_id",v.id).order("booking_date").order("start_time");
+ if(e){msg(e.message);return}
+ $("ownerBookings").innerHTML=b.length?b.map(x=>bookingCard(x,true)).join(""):"<p>لا توجد طلبات حالياً.</p>";
+}
+function bookingCard(b,owner=false){let status={pending:"بانتظار الموافقة",confirmed:"مؤكد",rejected:"مرفوض"}[b.status]||b.status;
+ return `<div class="slot"><div><b>${owner?(b.profiles?.full_name||"زبون"):"حجز ملعب"}</b><br><small>${b.booking_date} • ${b.start_time.slice(0,5)} - ${b.end_time.slice(0,5)}</small></div><span class="status ${b.status}">${status}</span></div>${owner&&b.status==="pending"?`<div class="actions"><button onclick="decide('${b.id}','confirmed')">قبول</button><button class="danger" onclick="decide('${b.id}','rejected')">رفض</button></div>`:""}`;
+}
+async function decide(id,status){let {error}=await db.from("bookings").update({status}).eq("id",id);if(error){msg(error.message);return}msg(status==="confirmed"?"تم تأكيد الحجز.":"تم رفض الطلب.");await loadOwner()}
+async function findVenue(){
+ let code=$("pitchCode").value.trim().toUpperCase();if(!code){msg("أدخل رمز الملعب.");return}
+ let {data,error}=await db.from("venues").select("*").eq("code",code).maybeSingle();
+ if(error||!data){msg("لم نعثر على ملعب بهذا الرمز.");return}currentVenue=data;
+ $("venueInfo").classList.remove("hidden");$("venueInfo").innerHTML=`<p><b>${data.name}</b><br>سعر الساعة: ${Number(data.hourly_price).toLocaleString("en")} د.ع</p>`;
+ $("bookingPanel").classList.remove("hidden");msg("تم العثور على الملعب. اختر التاريخ والوقت.");
+}
+async function requestBooking(){
+ if(!currentVenue)return;let date=$("bookDate").value,time=$("bookTime").value;
+ if(!date){msg("اختر تاريخ الحجز.");return}
+ let [h,m]=time.split(":").map(Number),end=String(h+1).padStart(2,"0")+":00";
+ let {error}=await db.from("bookings").insert({venue_id:currentVenue.id,customer_id:user.id,booking_date:date,start_time:time,end_time:end,status:"pending"});
+ if(error){msg(error.code==="23505"?"هذا الوقت محجوز أو بانتظار موافقة صاحب الملعب.":error.message);return}
+ msg("تم إرسال طلبك. يصبح الحجز مؤكداً بعد موافقة صاحب الملعب.");await loadMyBookings();
+}
+async function loadMyBookings(){
+ let {data,error}=await db.from("bookings").select("*,venues(name)").eq("customer_id",user.id).order("booking_date",{ascending:false});
+ if(error){msg(error.message);return}$("myBookings").innerHTML=data.length?data.map(b=>`<div class="slot"><div><b>${b.venues?.name||"ملعب"}</b><br><small>${b.booking_date} • ${b.start_time.slice(0,5)}</small></div><span class="status ${b.status}">${({pending:"قيد الانتظار",confirmed:"مؤكد",rejected:"مرفوض"})[b.status]}</span></div>`).join(""):"<p>ما عندك حجوزات حالياً.</p>";
+}
+(async()=>{if(!ready())msg("قبل نشر الموقع: اربطه بمشروع Supabase بوضع Project URL و anon public key داخل هذا الملف. لا تضع Service Role Key أبداً.");else{let {data}=await db.auth.getSession();if(data.session)await boot(data.session.user)}})();
+</script></body></html>
